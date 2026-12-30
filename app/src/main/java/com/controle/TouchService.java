@@ -15,7 +15,9 @@ public class TouchService extends AccessibilityService {
     static TouchService instance;
 
     private static final int IDLE = 0, PRESSED = 1, TOUCHING = 2, BLOCKED = 3;
-    private static final long HOLD_MS = 2000, LOST_MS = 300;
+    private static final long HOLD_MS = 2000, LOST_MS = 600;
+    // o dedo virtual encosta antes do círculo fechar, para o app já reconhecer que é "segurar"
+    private static final long PRESS_MS = 1100, RELEASE_MS = 200;
 
     private HandView view;
     private final DisplayMetrics screen = new DisplayMetrics();
@@ -24,7 +26,8 @@ public class TouchService extends AccessibilityService {
     private float x, y, startX, startY, endX, endY;
     private long pressedAt, seenAt;
     private int mode = IDLE;
-    private boolean pinch, sending;
+    private boolean pinch, sending, holding;
+    private long openSince;
     private GestureDescription.StrokeDescription stroke;
 
     @Override protected void onServiceConnected() { instance = this; }
@@ -87,7 +90,17 @@ public class TouchService extends AccessibilityService {
         float palm = dist(points, 0, 9, aspect);
         float ratio = dist(points, 4, 8, aspect) / Math.max(palm, 0.001f);
         boolean was = pinch;
-        pinch = was ? ratio < 0.5f : ratio < 0.3f;
+        boolean closed = was ? ratio < 0.55f : ratio < 0.3f;
+        if (closed) {
+            pinch = true;
+            openSince = 0;
+        } else if (mode == TOUCHING && was) {
+            // arrastando: um quadro borrado não solta, só a mão aberta de verdade
+            if (openSince == 0) openSince = now;
+            pinch = now - openSince < RELEASE_MS;
+        } else {
+            pinch = false;
+        }
 
         if (pinch && !was && mode == IDLE) {
             mode = PRESSED;
@@ -99,11 +112,12 @@ public class TouchService extends AccessibilityService {
             if (!pinch) {
                 tap(startX, startY);
                 mode = IDLE;
-            } else if (Math.hypot(x - startX, y - startY) > dp(28) || now - pressedAt >= HOLD_MS) {
+            } else if (Math.hypot(x - startX, y - startY) > dp(36) || now - pressedAt >= PRESS_MS) {
+                holding = now - pressedAt >= PRESS_MS;
                 mode = TOUCHING;
                 stroke = null;
-                endX = startX;
-                endY = startY;
+                endX = startX = Math.round(startX);
+                endY = startY = Math.round(startY);
                 if (!sending) follow();
             }
         }
@@ -115,7 +129,8 @@ public class TouchService extends AccessibilityService {
             drawn[i * 2] = x + (points[i * 2] - points[10]) * aspect * scale;
             drawn[i * 2 + 1] = y + (points[i * 2 + 1] - points[11]) * scale;
         }
-        float held = mode == PRESSED ? (now - pressedAt) / (float) HOLD_MS : 0;
+        float held = mode == PRESSED || (mode == TOUCHING && holding && now - pressedAt < HOLD_MS)
+                ? (now - pressedAt) / (float) HOLD_MS : 0;
         view.show(drawn, x, y, pinch, held);
     }
 
@@ -136,7 +151,11 @@ public class TouchService extends AccessibilityService {
     /** Mantém um dedo virtual na tela, um pedacinho de movimento por vez. */
     private void follow() {
         boolean more = pinch && mode == TOUCHING;
-        float toX = x, toY = y;
+        // segurando: o dedo fica parado até o círculo fechar
+        boolean locked = holding && SystemClock.uptimeMillis() - pressedAt < HOLD_MS;
+        float wantX = locked ? startX : x, wantY = locked ? startY : y;
+        // números inteiros: o Android solta o dedo se um pedaço não começa exatamente onde o outro parou
+        float toX = Math.round(endX + limit(wantX - endX)), toY = Math.round(endY + limit(wantY - endY));
         Path path = new Path();
         path.moveTo(endX, endY);
         path.lineTo(toX, toY);
@@ -159,6 +178,8 @@ public class TouchService extends AccessibilityService {
                 }, null);
         if (!sending) finished();
     }
+
+    private float limit(float step) { return Math.max(-dp(70), Math.min(dp(70), step)); }
 
     private void finished() {
         stroke = null;
