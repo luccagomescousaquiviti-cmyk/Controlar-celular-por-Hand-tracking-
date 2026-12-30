@@ -19,7 +19,7 @@ public class TouchService extends AccessibilityService {
     private static final int IDLE = 0, PRESSED = 1, TOUCHING = 2, BLOCKED = 3;
     private static final long HOLD_MS = 2000, LOST_MS = 600;
     // o dedo virtual encosta antes do círculo fechar, para o app já reconhecer que é "segurar"
-    private static final long PRESS_MS = 1100, RELEASE_MS = 200;
+    private static final long PRESS_MS = 1100, RELEASE_MS = 80;
 
     /** Tudo que pertence a uma mão. */
     private static class Finger {
@@ -139,7 +139,7 @@ public class TouchService extends AccessibilityService {
         float palm = dist(points, 0, 9, aspect);
         float ratio = dist(points, 4, 8, aspect) / Math.max(palm, 0.001f);
         boolean was = f.pinch;
-        boolean closed = was ? ratio < 0.55f : ratio < 0.3f;
+        boolean closed = was ? ratio < 0.43f : ratio < 0.3f;
         if (closed) {
             f.pinch = true;
             f.openSince = 0;
@@ -188,7 +188,8 @@ public class TouchService extends AccessibilityService {
         }
         boolean counting = f.mode == PRESSED
                 || (f.mode == TOUCHING && f.holding && now - f.pressedAt < HOLD_MS);
-        view.show(n, f.drawn, f.x, f.y, f.pinch, counting ? (now - f.pressedAt) / (float) HOLD_MS : 0);
+        // o amarelo apaga na hora em que os dedos abrem
+        view.show(n, f.drawn, f.x, f.y, closed, counting ? (now - f.pressedAt) / (float) HOLD_MS : 0);
     }
 
     // não precisa levar a mão até a borda da câmera para alcançar a borda da tela
