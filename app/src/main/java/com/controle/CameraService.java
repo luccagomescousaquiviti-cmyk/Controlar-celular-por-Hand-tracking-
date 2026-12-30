@@ -86,7 +86,7 @@ public class CameraService extends LifecycleService {
                 .setBaseOptions(BaseOptions.builder()
                         .setModelAssetPath("hand_landmarker.task").setDelegate(delegate).build())
                 .setRunningMode(RunningMode.VIDEO)
-                .setNumHands(1)
+                .setNumHands(2)
                 .setMinHandDetectionConfidence(0.5f)
                 .setMinTrackingConfidence(0.4f)
                 .build());
@@ -139,20 +139,18 @@ public class CameraService extends LifecycleService {
             long stamp = Math.max(SystemClock.uptimeMillis(), lastStamp + 1);
             lastStamp = stamp;
             HandLandmarkerResult r = tracker.detectForVideo(new BitmapImageBuilder(up).build(), stamp);
-            float[] points = null;
-            if (!r.landmarks().isEmpty()) {
-                List<NormalizedLandmark> hand = r.landmarks().get(0);
-                points = new float[42];
+            float[][] hands = new float[Math.min(r.landmarks().size(), 2)][42];
+            for (int n = 0; n < hands.length; n++) {
+                List<NormalizedLandmark> hand = r.landmarks().get(n);
                 for (int i = 0; i < 21; i++) {
-                    points[i * 2] = hand.get(i).x();
-                    points[i * 2 + 1] = hand.get(i).y();
+                    hands[n][i * 2] = hand.get(i).x();
+                    hands[n][i * 2 + 1] = hand.get(i).y();
                 }
             }
             float aspect = (float) up.getWidth() / up.getHeight();
-            float[] out = points;
             getMainExecutor().execute(() -> {
                 TouchService t = TouchService.instance;
-                if (t != null && !stopped) t.onHand(out, aspect);
+                if (t != null && !stopped) t.onHands(hands, aspect);
             });
         } catch (Exception ignored) {
             // um quadro ruim não derruba o controle
