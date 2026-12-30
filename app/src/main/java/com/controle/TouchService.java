@@ -5,6 +5,8 @@ import android.accessibilityservice.GestureDescription;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
@@ -20,6 +22,7 @@ public class TouchService extends AccessibilityService {
     private static final long PRESS_MS = 1100, RELEASE_MS = 200;
 
     private HandView view;
+    private final Handler timer = new Handler(Looper.getMainLooper());
     private final DisplayMetrics screen = new DisplayMetrics();
     private final OneEuro smoothX = new OneEuro(), smoothY = new OneEuro();
     private final float[] drawn = new float[42];
@@ -35,6 +38,7 @@ public class TouchService extends AccessibilityService {
     @Override public void onInterrupt() { }
 
     @Override public void onDestroy() {
+        timer.removeCallbacksAndMessages(null);
         hide();
         instance = null;
         super.onDestroy();
@@ -156,6 +160,13 @@ public class TouchService extends AccessibilityService {
         float wantX = locked ? startX : x, wantY = locked ? startY : y;
         // números inteiros: o Android solta o dedo se um pedaço não começa exatamente onde o outro parou
         float toX = Math.round(endX + limit(wantX - endX)), toY = Math.round(endY + limit(wantY - endY));
+        // Um pedaço que continua sem sair do lugar não gera evento, e o Android cancela o toque.
+        // Então, com o dedo parado, não manda nada: ele continua encostado, esperando.
+        if (more && stroke != null && toX == endX && toY == endY) {
+            sending = true;
+            timer.postDelayed(this::follow, 16);
+            return;
+        }
         Path path = new Path();
         path.moveTo(endX, endY);
         path.lineTo(toX, toY);
