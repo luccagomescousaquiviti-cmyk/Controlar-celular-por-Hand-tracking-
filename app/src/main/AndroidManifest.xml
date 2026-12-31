@@ -15,6 +15,14 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <service android:name=".BigKeyboard" android:exported="true"
+            android:label="Teclado Grande"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod"/>
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/teclado"/>
+        </service>
         <service android:name=".CameraService" android:exported="false"
             android:foregroundServiceType="camera"/>
         <service android:name=".TouchService" android:exported="true"

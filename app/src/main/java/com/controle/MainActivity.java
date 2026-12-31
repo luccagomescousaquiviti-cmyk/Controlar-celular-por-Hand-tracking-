@@ -7,6 +7,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -27,6 +28,10 @@ public class MainActivity extends Activity {
         button(box, "1. Ativar Acessibilidade",
                 () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         button(box, "2. Ligar o controle", this::start);
+        button(box, "3. Ativar o Teclado Grande",
+                () -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
+        button(box, "4. Escolher o Teclado Grande",
+                () -> getSystemService(InputMethodManager.class).showInputMethodPicker());
         button(box, "Desligar", () -> stopService(new Intent(this, CameraService.class)));
         setContentView(box);
     }

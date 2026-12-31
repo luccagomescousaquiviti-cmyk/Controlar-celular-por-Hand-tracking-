@@ -15,12 +15,17 @@ jobs:
       # guarda a mesma assinatura, para a proxima versao instalar por cima
       - uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: assinatura-debug
+          path: app/chave.keystore
+          key: assinatura-v2
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - name: Criar a assinatura (so na primeira vez)
+        run: |
+          test -f app/chave.keystore || keytool -genkeypair -keystore app/chave.keystore \
+            -storepass android -keypass android -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Controle"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
